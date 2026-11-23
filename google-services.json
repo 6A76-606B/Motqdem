@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "203845493739",
+    "project_id": "mt2dm0",
+    "storage_bucket": "mt2dm0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:203845493739:android:70386986baa26f92012fae",
+        "android_client_info": {
+          "package_name": "com.dama.mt2dm0"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAjbbv8VUepiFvgqbhm79fP3VMHaBd6O-Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
