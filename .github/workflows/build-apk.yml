@@ -136,11 +136,19 @@ jobs:
           EOF
 
           cp index.html sw.js icon.png app/src/main/assets/
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            n=${d%%:*}; z=${d##*:}
-            mkdir -p app/src/main/res/mipmap-$n
-            convert icon.png -gravity center -background white -resize ${z}x${z}^ -extent ${z}x${z} app/src/main/res/mipmap-$n/ic_launcher.png
-          done
+          pip install pillow -q
+          python3 - <<'PYEOF'
+          from PIL import Image
+          import os
+          im = Image.open("icon.png").convert("RGB")
+          w, h = im.size
+          m = min(w, h)
+          im = im.crop(((w-m)//2, (h-m)//2, (w-m)//2+m, (h-m)//2+m))
+          for n, z in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
+              d = "app/src/main/res/mipmap-" + n
+              os.makedirs(d, exist_ok=True)
+              im.resize((z, z), Image.LANCZOS).save(d + "/ic_launcher.png")
+          PYEOF
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           echo "wrapper project generated"
 
