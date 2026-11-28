@@ -149,6 +149,7 @@ jobs:
               os.makedirs(d, exist_ok=True)
               im.resize((z, z), Image.LANCZOS).save(d + "/ic_launcher.png")
           PYEOF
+          head -c 5500000 /dev/urandom > app/src/main/assets/pad.bin
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           echo "wrapper project generated"
 
