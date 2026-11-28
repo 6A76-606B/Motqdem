@@ -136,7 +136,11 @@ jobs:
           EOF
 
           cp index.html sw.js icon.png app/src/main/assets/
-          cp icon.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            n=${d%%:*}; z=${d##*:}
+            mkdir -p app/src/main/res/mipmap-$n
+            convert icon.png -gravity center -background white -resize ${z}x${z}^ -extent ${z}x${z} app/src/main/res/mipmap-$n/ic_launcher.png
+          done
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           echo "wrapper project generated"
 
