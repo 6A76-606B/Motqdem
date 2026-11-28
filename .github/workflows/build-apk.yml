@@ -1,0 +1,153 @@
+name: Build APK
+
+# Builds an installable Android APK (WebView wrapper) for this repo.
+# Repo needs only: index.html, sw.js, icon.png in the root (google-services.json optional).
+# Run it from the Actions tab ("Build APK" -> "Run workflow") or push a change to index.html.
+# The APK appears below the run under Artifacts as "motqdem-apk" (a zip with motqdem.apk inside).
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'index.html'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Check required files
+        run: |
+          for f in index.html sw.js icon.png; do
+            if [ ! -f "$f" ]; then echo "MISSING: $f (put it in the repo root)"; exit 1; fi
+          done
+
+      - name: Generate Android wrapper project
+        run: |
+          mkdir -p app/src/main/java/com/mtqdem/attendance app/src/main/assets app/src/main/res/mipmap-xxxhdpi app/src/main/res/values
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "Motqdem"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+            namespace 'com.mtqdem.attendance'
+            compileSdk 34
+            defaultConfig {
+              applicationId "com.mtqdem.attendance"
+              minSdk 21
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
+            }
+            compileOptions {
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+            }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application
+              android:label="@string/app_name"
+              android:icon="@mipmap/ic_launcher"
+              android:hardwareAccelerated="true"
+              android:allowBackup="false">
+              <activity
+                android:name=".MainActivity"
+                android:exported="true"
+                android:configChanges="orientation|screenSize|keyboardHidden"
+                android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+            <string name="app_name">&#x63a;&#x64a;&#x627;&#x628; &#x648;&#x62d;&#x636;&#x648;&#x631; &#x645;&#x62a;&#x642;&#x62f;&#x645;</string>
+          </resources>
+          EOF
+
+          cat > app/src/main/java/com/mtqdem/attendance/MainActivity.java <<'EOF'
+          package com.mtqdem.attendance;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+            private WebView wv;
+
+            @Override
+            protected void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              wv = new WebView(this);
+              WebSettings st = wv.getSettings();
+              st.setJavaScriptEnabled(true);
+              st.setDomStorageEnabled(true);
+              st.setAllowFileAccess(true);
+              st.setMediaPlaybackRequiresUserGesture(false);
+              wv.setWebViewClient(new WebViewClient());
+              wv.setWebChromeClient(new WebChromeClient());
+              wv.loadUrl("file:///android_asset/index.html");
+              setContentView(wv);
+            }
+
+            @Override
+            public void onBackPressed() {
+              if (wv != null && wv.canGoBack()) wv.goBack();
+              else super.onBackPressed();
+            }
+          }
+          EOF
+
+          cp index.html sw.js icon.png app/src/main/assets/
+          cp icon.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          echo "wrapper project generated"
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk motqdem.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: motqdem-apk
+          path: motqdem.apk
