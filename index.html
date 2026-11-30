@@ -1180,11 +1180,33 @@ function pressBind(row, m, ro, pinned) {
   row.addEventListener("touchstart", e => { lastTouch = Date.now(); start(e.touches[0].clientX, e.touches[0].clientY, e.target); }, { passive: true });
   row.addEventListener("mousedown", e => { if (e.button || Date.now() - lastTouch < 800) return; start(e.clientX, e.clientY, e.target); });
 }
+/* ---------------- \u0627\u0633\u0645 \u0627\u0644\u0642\u0627\u0626\u062f: \u0622\u062e\u0631 3 \u0623\u0633\u0645\u0627\u0621 \u0645\u0645\u0646 \u0643\u062a\u0628\u0647\u0645 ---------------- */
+const LEAD_KEY = "att_leaders", LEAD_MAX = 3;
+const LEAD_BLOCK = ["\u0645\u064a\u0646\u0627 \u0627\u064a\u0645\u0646"];
+const leadBlocked = n => LEAD_BLOCK.some(b => norm(b) === norm(n));
+function getLeaders() {
+  let arr = [];
+  try { arr = JSON.parse(store.get(LEAD_KEY) || "[]"); } catch (e) { arr = []; }
+  if (!Array.isArray(arr)) arr = [];
+  const out = [];
+  arr.forEach(n => {
+    n = String(n || "").trim();
+    if (!n || leadBlocked(n)) return;
+    if (out.some(x => norm(x) === norm(n))) return;
+    if (out.length < LEAD_MAX) out.push(n);
+  });
+  return out;
+}
+function saveLeaders(arr) { store.set(LEAD_KEY, JSON.stringify(arr.slice(0, LEAD_MAX))); }
+function rememberLeader(name) {
+  name = String(name || "").trim(); if (!name || leadBlocked(name)) return;
+  const list = getLeaders().filter(n => norm(n) !== norm(name));
+  list.unshift(name);
+  saveLeaders(list);
+}
 function updateLeaders() {
-  const s = new Set();
-  for (const d in state.recs) for (const id in state.recs[d]) { const r = state.recs[d][id]; if (r && r.x) s.add(r.x); }
   const dl = $("leaders"); dl.innerHTML = "";
-  [...s].sort().forEach(n => { const o = document.createElement("option"); o.value = n; dl.appendChild(o); });
+  getLeaders().forEach(n => { const o = document.createElement("option"); o.value = n; dl.appendChild(o); });
 }
 let netState = "ok";
 function renderStats() {
@@ -1288,6 +1310,7 @@ $("chSave").onclick = () => {
   const name = $("leaderInput").value.trim();
   if ($("extraBox").hidden) { $("chErr").textContent = "\u0627\u062e\u062a\u0627\u0631 \u062d\u0636\u0631 \u0623\u0648 \u0627\u0633\u062a\u0623\u0630\u0646 \u0627\u0644\u0623\u0648\u0644"; return; }
   if (!name) { $("chErr").textContent = "\u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0627\u0644\u0642\u0627\u0626\u062f"; return; }
+  rememberLeader(name);
   const p = pending; afterBulk();
   setRec(p.ids, p.type + "e", name, p.type === "p" ? timeStr() : "");
   closeChoice();
